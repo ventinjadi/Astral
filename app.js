@@ -109,9 +109,9 @@ function viewDia() {
   <div class="card hero"><div class="row"><button id="prevDay" aria-label="Dia anterior">‹</button><input id="dayPick" type="date" value="${day}" style="max-width:180px"><button id="nextDay" aria-label="Próximo dia">›</button></div>
   <h2 style="margin-top:12px">${esc(cap(fLong(d)))}</h2>
   <p class="lead">${mi.icon} <b>${mi.name}</b> em ${sign(mi.sign).n}${mh ? `, na sua casa ${mh}` : ''} · ${Math.round(mi.ill * 100)}% iluminada</p>
-  <p class="muted" style="margin-top:4px">${mi.text}${mh ? ` O foco emocional do dia passa por ${C.HOUSES[mh - 1]}.` : ''}</p>
+  <p class="muted" style="margin-top:4px">⏳ Essa fase vai ${esc(fUntil(C.phaseUntil(d).date, d))}, quando chega a ${C.phaseUntil(d).name}.</p><p class="muted" style="margin-top:4px">${mi.text}${mh ? ` O foco emocional do dia passa por ${C.HOUSES[mh - 1]}.` : ''}</p>
   ${day !== today() ? `<button data-day="${today()}" style="margin-top:10px">Voltar para hoje</button>` : ''}</div>
-  ${areasCard(C.dayAreas(NAT, SJ, day, d))}
+  ${areasCard(C.dayAreas(NAT, SJ, day, d), d)}
   <div class="card"><h2>O céu para você</h2>${slow.length ? slow.map(a => `<div class="entry"><span class="glyph">${vs(a.glyph)}</span><div><b>${esc(a.title)}</b> ${tag(a.tone)}<p class="muted">${esc(a.text)} Orbe ${a.orb.toFixed(1)}°.</p></div></div>`).join('') : '<p class="muted">Nenhum trânsito forte de planetas sobre seu mapa neste dia. Dia mais neutro: siga o ritmo da Lua.</p>'}
   ${moon.length ? `<h3 style="margin-top:12px">Lua do dia</h3>` + moon.slice(0, 4).map(a => `<div class="entry"><span class="glyph">${vs(a.glyph)}</span><div><b>${esc(a.title)}</b> ${tag(a.tone)}<p class="muted">${esc(a.text)}</p></div></div>`).join('') : ''}</div>
   <div class="card"><h2>Saju do dia</h2><div class="row" style="justify-content:flex-start;gap:14px"><div style="text-align:center"><span class="han el-${sd.stem.el}">${sd.stem.h}</span><span class="han el-${sd.branch.el}">${sd.branch.h}</span></div>
@@ -120,16 +120,29 @@ function viewDia() {
   <div class="card"><h2>Planetas agora</h2><div class="grid">${sunNow.filter(p => p.id !== 'Node').map(p => `<div class="tile"><span class="muted">${vs(p.g)} ${p.n}${p.retro ? ' ℞' : ''}</span><strong>${vs(sign(p.sign).g)} ${sign(p.sign).n}</strong><span class="muted">${C.degIn(p.lon)}${houseTxt(p.house)}</span></div>`).join('')}</div></div>
   <div class="card"><h2>Anotações do dia</h2><textarea id="note" maxlength="5000" placeholder="Como foi o dia? O que você sentiu?">${esc(note)}</textarea><button class="primary" id="saveNote" style="margin-top:8px">Salvar anotação</button></div>`;
 }
-function areasCard(r) {
+function fUntil(d, base, today) {
+  if (today) return 'só hoje';
+  if (!d) return '';
+  const sameDay = ymdOf(d) === ymdOf(base), tomorrow = ymdOf(d) === addDays(ymdOf(base), 1);
+  if (sameDay) return 'até ' + fTime(d) + ' de hoje';
+  if (tomorrow) return 'até amanhã, ' + fTime(d);
+  return 'até ' + fDay(d) + (d.getFullYear() !== base.getFullYear() ? ' de ' + d.getFullYear() : '');
+}
+function fRange(from, until, base) {
+  if (!from || !until) return '';
+  const y = x => x.getFullYear() !== base.getFullYear() ? ' de ' + x.getFullYear() : '';
+  return 'de ' + fDay(from) + y(from) + ' a ' + fDay(until) + y(until);
+}
+function areasCard(r, base) {
   const col = { 'favorável': '#2d6a3e', 'neutro': '#6f6b7d', 'atenção': '#9a3b2c' };
   return `<div class="card"><h2>Seu dia</h2><p class="lead">${esc(r.summary)}</p>
   ${r.areas.map(a => `<div class="area"><div class="row"><h3>${a.i} ${a.n}</h3><span class="tag t-${a.lv === 0 ? 'favorável' : a.lv === 2 ? 'desafiador' : 'neutro'}">${a.label}</span></div>
   <p class="lead">${esc(a.text)}</p>
-  ${a.why.length ? `<p class="muted" style="margin-top:8px;font-weight:600">Por quê</p><ul class="why">${a.why.map(w => `<li><span class="src">${esc(w.src)}</span><span class="pm" style="color:${w.s > 0.05 ? col['favorável'] : w.s < -0.05 ? col['atenção'] : col.neutro}">${w.s > 0.05 ? '▲' : w.s < -0.05 ? '▼' : '•'}</span><span>${esc(w.text)}</span></li>`).join('')}</ul>` : '<p class="muted">Nada mexendo com essa área hoje.</p>'}</div>`).join('')}</div>`;
+  ${a.why.length ? `<p class="muted" style="margin-top:8px;font-weight:600">Por quê</p><ul class="why">${a.why.map(w => `<li><span class="src">${esc(w.src)}</span><span class="pm" style="color:${w.s > 0.05 ? col['favorável'] : w.s < -0.05 ? col['atenção'] : col.neutro}">${w.s > 0.05 ? '▲' : w.s < -0.05 ? '▼' : '•'}</span><span>${esc(w.text)}${w.until || w.today ? `<span class="dur">⏳ ${w.from && (w.until - w.from) > 3 * 86400000 ? esc(fRange(w.from, w.until, base)) : esc(fUntil(w.until, base, w.today))}</span>` : ''}${w.tip ? `<span class="tip">💡 ${esc(w.tip)}</span>` : ''}</span></li>`).join('')}</ul>` : '<p class="muted">Nada mexendo com essa área hoje.</p>'}</div>`).join('')}</div>`;
 }
 function evRow(e) {
   const past = e.date < new Date();
-  return `<div class="entry" style="${past ? 'opacity:.6' : ''}"><span class="glyph">${vs(e.glyph)}</span><div><b>${esc(e.title)}</b> ${tag(e.tone)}<p class="muted">${fDay(e.date)} · ${e.date.toLocaleDateString('pt-BR', { weekday: 'short' })}${e.kind === 'eclipse' || e.kind === 'moon' ? ' · ' + fTime(e.date) : ''}</p><p class="lead" style="font-size:14px">${esc(e.text)}</p></div></div>`;
+  return `<div class="entry" style="${past ? 'opacity:.6' : ''}"><span class="glyph">${vs(e.glyph)}</span><div><b>${esc(e.title)}</b> ${tag(e.tone)}<p class="muted">${fDay(e.date)} · ${e.date.toLocaleDateString('pt-BR', { weekday: 'short' })}${e.kind === 'eclipse' || e.kind === 'moon' ? ' · ' + fTime(e.date) : ''}</p><p class="lead" style="font-size:14px">${esc(e.text)}</p>${e.from && e.until ? `<p class="dur">⏳ Em vigor ${esc(fRange(e.from, e.until, e.date))}</p>` : e.until ? `<p class="dur">⏳ ${esc(fUntil(e.until, e.date))}</p>` : ''}${e.tip ? `<p class="tip">💡 ${esc(e.tip)}</p>` : ''}</div></div>`;
 }
 
 // ----- Mapa -----

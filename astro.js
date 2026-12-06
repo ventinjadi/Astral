@@ -376,7 +376,9 @@
           if (tid === 'Sun' && nb.id === 'Sun' && a === 0) title = 'Retorno Solar (seu aniversário astrológico)';
           if (tid === 'Saturn' && nb.id === 'Saturn' && a === 0) title = 'Retorno de Saturno';
           if (tid === 'Jupiter' && nb.id === 'Jupiter' && a === 0) title = 'Retorno de Júpiter';
-          ev.push({ kind: 'transit', date: hit, title, glyph: tp.g + asp.g + nb.g, tone: asp.tone, weight: WEIGHT[tid] + (['Sun', 'Moon', 'ASC', 'MC'].includes(nb.id) ? 1 : 0), text: transitText(tp, asp, nb), t: tid, n: nb.id, a });
+          const win = transitWindow(tid, norm(nb.lon + ang), hit, ORB[tid]);
+          const bad = asp.tone === 'desafiador' || (a === 0 && CONJ_SCORE[tid] < 0);
+          ev.push({ kind: 'transit', date: hit, from: win.from, until: win.until, tip: bad ? TIPS[tid] : null, title, glyph: tp.g + asp.g + nb.g, tone: asp.tone, weight: WEIGHT[tid] + (['Sun', 'Moon', 'ASC', 'MC'].includes(nb.id) ? 1 : 0), text: transitText(tp, asp, nb), t: tid, n: nb.id, a });
         }
       }
     }
@@ -398,7 +400,7 @@
         const t = se.ts[i]; if (t < from.getTime() || t >= to.getTime()) continue;
         const d = new Date(t), l = se.ls[i], r = diff(se.ls[i + 1], l) < 0, s = signOf(l); void stp;
         const h = nat.houses ? houseOf(l, nat.houses.cusps) : null;
-        if (prevR !== null && r !== prevR) ev.push({ kind: 'station', date: d, title: `${tp.n} ${r ? 'fica retrógrado' : 'volta a andar direto'} em ${SIGNS[s].n}`, glyph: tp.g + (r ? '℞' : 'D'), tone: r ? 'desafiador' : 'favorável', weight: id === 'Mercury' || id === 'Venus' || id === 'Mars' ? 2 : 1, text: r ? `Revisão de ${tp.tr}. Evite pressa; retome o que ficou pendente${h ? ', especialmente em ' + HOUSES[h - 1] : ''}.` : `Os assuntos de ${tp.tr} voltam a fluir.` });
+        if (prevR !== null && r !== prevR) ev.push({ kind: 'station', date: d, until: r ? retroUntil(id, d) : null, tip: r ? ({ Mercury: 'Ótimo momento para revisar, reorganizar e retomar contatos antigos.', Venus: 'Reflita sobre o que você realmente valoriza antes de grandes compras ou decisões no amor.', Mars: 'Ajuste a estratégia em vez de forçar: prepare o próximo grande passo.', Jupiter: 'Hora de crescer por dentro: estudo, fé e revisão de planos.', Saturn: 'Revise compromissos e estruturas; refaça com calma o que estava frágil.' })[id] : null, title: `${tp.n} ${r ? 'fica retrógrado' : 'volta a andar direto'} em ${SIGNS[s].n}`, glyph: tp.g + (r ? '℞' : 'D'), tone: r ? 'desafiador' : 'favorável', weight: id === 'Mercury' || id === 'Venus' || id === 'Mars' ? 2 : 1, text: r ? `Revisão de ${tp.tr}. Evite pressa; retome o que ficou pendente${h ? ', especialmente em ' + HOUSES[h - 1] : ''}.` : `Os assuntos de ${tp.tr} voltam a fluir.` });
         if (prevS !== null && s !== prevS && ['Jupiter', 'Saturn'].includes(id)) ev.push({ kind: 'ingress', date: d, title: `${tp.n} entra em ${SIGNS[s].n}`, glyph: tp.g + SIGNS[s].g, tone: 'intenso', weight: 2, text: `${tp.n} muda de signo: novo clima para ${tp.tr}.` });
         if (prevH !== null && h !== prevH && ['Jupiter', 'Saturn'].includes(id)) ev.push({ kind: 'ingress', date: d, title: `${tp.n} entra na sua casa ${h}`, glyph: tp.g + ' ' + h, tone: id === 'Jupiter' ? 'favorável' : 'desafiador', weight: 2, text: `${id === 'Jupiter' ? 'Expansão e oportunidades' : 'Responsabilidade e amadurecimento'} em ${HOUSES[h - 1]}.` });
         prevR = r; prevS = s; prevH = h;
@@ -443,37 +445,74 @@
 
   // ---------- Dia por áreas da vida ----------
   const AREAS = [
-    { k: 'pessoal', n: 'Pessoal', em: 'a vida pessoal', i: '🌱', t: ['Boa energia para cuidar de si, descansar e fazer o que te faz bem.', 'Dia comum para você: siga sua rotina e escute o corpo.', 'Emoções e cansaço podem pesar. Vá devagar e proteja seu tempo.'] },
-    { k: 'profissional', n: 'Profissional', em: 'o trabalho', i: '💼', t: ['Bom dia para apresentar ideias, resolver pendências e ser vista.', 'Ritmo normal no trabalho; foque no que já está em andamento.', 'Pode haver cobrança ou atrito. Revise antes de enviar e evite decidir no impulso.'] },
-    { k: 'dinheiro', n: 'Dinheiro', em: 'o dinheiro', i: '💰', t: ['Favorável para negociar, receber e organizar as finanças.', 'Sem grandes movimentos; bom para manter o controle.', 'Cuidado com gastos por impulso e acordos apressados.'] },
-    { k: 'social', n: 'Social e amor', em: 'a vida social e o amor', i: '🤝', t: ['Encontros e conversas fluem; bom para amigos, parceria e romance.', 'Convívio tranquilo, sem nada especial no radar.', 'Sensibilidade em alta nos contatos. Escolha bem as palavras.'] }
+    { k: 'pessoal', n: 'Pessoal', em: 'a vida pessoal', i: '🌱', t: ['Sua energia está a favor: invista em você, no seu corpo e no que te dá alegria.', 'Dia estável. Pequenos cuidados com você (água, sono, uma pausa) fazem diferença.', 'Dia mais pesado por dentro. Seja gentil com você: diminua o ritmo, descanse e lembre que fases difíceis também fortalecem.'] },
+    { k: 'profissional', n: 'Profissional', em: 'o trabalho', i: '💼', t: ['Bom dia para se mostrar: apresente ideias, peça o que precisa e avance nos projetos.', 'Trabalho no ritmo normal: foque no que está em andamento e feche pendências.', 'Pode haver cobrança ou atrito. Responda com calma, revise antes de enviar e mostre firmeza com elegância: é assim que se constrói respeito.'] },
+    { k: 'dinheiro', n: 'Dinheiro', em: 'o dinheiro', i: '💰', t: ['Favorável para negociar, receber e planejar: dê um passo concreto rumo às suas metas.', 'Sem grandes movimentos: bom dia para acompanhar gastos e manter o controle.', 'Segure compras por impulso e acordos apressados. Olhe as contas com carinho: clareza hoje é tranquilidade amanhã.'] },
+    { k: 'social', n: 'Social e amor', em: 'a vida social e o amor', i: '🤝', t: ['Conversas e encontros fluem: aproxime-se de quem você gosta e deixe o carinho aparecer.', 'Convívio tranquilo: um gesto simples de atenção já aquece as relações.', 'Sensibilidade em alta nos contatos. Escute antes de responder e escolha palavras gentis: relações maduras crescem com cuidado.'] }
   ];
   const HOUSE_AREA = [null, 'pessoal', 'dinheiro', 'social', 'pessoal', 'social', 'profissional', 'social', 'dinheiro', 'pessoal', 'profissional', 'social', 'pessoal'];
   const POINT_AREA = { Sun: ['pessoal'], Moon: ['pessoal'], ASC: ['pessoal'], MC: ['profissional'], Mercury: ['profissional', 'social'], Venus: ['social', 'dinheiro'], Mars: ['pessoal', 'profissional'], Jupiter: ['dinheiro'], Saturn: ['profissional'] };
   const CONJ_SCORE = { Venus: 1, Jupiter: 1, Moon: 0.3, Mercury: 0.3, Sun: 0.3, Neptune: 0, Mars: -0.5, Saturn: -0.7, Uranus: -0.5, Pluto: -0.5 };
   const TW = { Moon: 0.6, Mercury: 1, Venus: 1, Mars: 1.2, Jupiter: 1.5, Saturn: 1.5, Uranus: 1, Neptune: 1, Pluto: 1 };
+  const TIPS = {
+    Saturn: 'Encare como treino de maturidade: um passo firme por dia e limites claros constroem algo que dura.',
+    Mars: 'Canalize a energia em movimento físico ou numa tarefa difícil, e respire antes de responder.',
+    Pluto: 'É tempo de soltar o que já não cabe. O que sai abre espaço para uma versão mais forte de você.',
+    Uranus: 'Deixe espaço para o imprevisto e experimente algo novo: flexibilidade é o seu superpoder agora.',
+    Neptune: 'Confirme os fatos antes de decidir e use a sensibilidade para criar, meditar ou ajudar alguém.',
+    Moon: 'É passageiro: acolha o que sentir, sem tomar decisões grandes no impulso.',
+    Mercury: 'Releia, confirme e escute mais do que fala. Clareza hoje evita retrabalho amanhã.',
+    Venus: 'Escolha o prazer com consciência: o que realmente te faz bem, sem excessos.',
+    Jupiter: 'Mire alto, mas com os pés no chão: cuidado com promessas e gastos grandes demais.',
+    Sun: 'Cuide da sua energia: descanse e não queira provar nada a ninguém.'
+  };
+  const ORB = { Sun: 1, Moon: 5, Mercury: 1.5, Venus: 1.5, Mars: 2, Jupiter: 2, Saturn: 2, Uranus: 1.5, Neptune: 1.5, Pluto: 1.5 };
+  const STEP = { Moon: 3600000, Sun: DAY / 4, Mercury: DAY / 4, Venus: DAY / 4, Mars: DAY / 2, Jupiter: DAY, Saturn: DAY, Uranus: DAY, Neptune: DAY, Pluto: DAY };
+  function transitWindow(id, target, date, orb) {
+    const st = STEP[id], inOrb = t => Math.abs(diff(bodyLon(id, new Date(t)), target)) <= orb;
+    let a = date.getTime(), b = a;
+    for (let i = 0; i < 900 && inOrb(a - st); i++) a -= st;
+    for (let i = 0; i < 900 && inOrb(b + st); i++) b += st;
+    return { from: new Date(a), until: new Date(b) };
+  }
+  function houseUntil(id, date, cusps) {
+    const st = { Moon: 3600000, Sun: DAY / 2, Mercury: DAY / 2, Venus: DAY / 2, Mars: DAY, Jupiter: 2 * DAY }[id];
+    const h0 = houseOf(bodyLon(id, date), cusps); let t = date.getTime();
+    for (let i = 0; i < 500; i++) { t += st; if (houseOf(bodyLon(id, new Date(t)), cusps) !== h0) return new Date(t - st); }
+    return null;
+  }
+  function retroUntil(id, date) {
+    let t = date.getTime();
+    for (let i = 0; i < 400; i++) { t += DAY / 2; if (diff(bodyLon(id, new Date(t + DAY / 4)), bodyLon(id, new Date(t))) >= 0) return new Date(t); }
+    return null;
+  }
+  function phaseUntil(date) {
+    const q = A.SearchMoonQuarter(date);
+    return { date: q.time.date, name: QNAMES[q.quarter] };
+  }
   const SAJU_AREA = {
-    bigyeon: { social: [0.6, 'amigos, parcerias e gente parecida com você'], dinheiro: [-0.3, 'dinheiro tende a ser dividido'] },
-    geopjae: { dinheiro: [-1, 'risco de gastos impulsivos e disputas por recursos'], pessoal: [0.5, 'força de vontade em alta'], social: [-0.3, 'clima de competição'] },
+    bigyeon: { social: [0.6, 'amigos, parcerias e gente parecida com você'], dinheiro: [-0.3, 'dinheiro tende a ser dividido', 'Combine valores antes: dividir pode ser parceria, não perda.'] },
+    geopjae: { dinheiro: [-1, 'risco de gastos impulsivos e disputas por recursos', 'Antes de comprar, espere 24 horas. Use essa garra numa meta sua, não para competir.'], pessoal: [0.5, 'força de vontade em alta'], social: [-0.3, 'clima de competição', 'Troque a comparação por colaboração: o sucesso de alguém não diminui o seu.'] },
     siksin: { pessoal: [1, 'prazer, conforto e boa disposição'], profissional: [0.5, 'produtividade e talento fluindo'] },
-    sanggwan: { profissional: [-0.7, 'tendência a bater de frente com regras e chefias'], pessoal: [0.3, 'criatividade afiada'], social: [-0.3, 'fala afiada; cuide do tom'] },
+    sanggwan: { profissional: [-0.7, 'tendência a bater de frente com regras e chefias', 'Transforme a vontade de discordar numa proposta concreta: criatividade com bom tom abre portas.'], pessoal: [0.3, 'criatividade afiada'], social: [-0.3, 'fala afiada', 'Diga o que pensa, mas com leveza: a sua verdade chega mais longe quando é gentil.'] },
     pyeonjae: { dinheiro: [1, 'oportunidades e movimento de dinheiro'], social: [0.7, 'vida social ativa'] },
     jeongjae: { dinheiro: [1, 'renda estável e organização financeira'], profissional: [0.3, 'trabalho constante rende'] },
-    pyeongwan: { profissional: [-0.7, 'pressão e cobranças'], pessoal: [-0.5, 'cansaço; dose o esforço'] },
+    pyeongwan: { profissional: [-0.7, 'pressão e cobranças', 'A pressão é treino: priorize o essencial e reconheça o quanto você já dá conta.'], pessoal: [-0.5, 'cansaço', 'Dose o esforço e guarde um tempo só seu para recarregar.'] },
     jeonggwan: { profissional: [1, 'reconhecimento, cargos e boa reputação'], social: [0.3, 'parcerias formais favorecidas'] },
-    pyeonin: { pessoal: [0.5, 'intuição e introspecção'], social: [-0.3, 'vontade de se recolher'] },
+    pyeonin: { pessoal: [0.5, 'intuição e introspecção'], social: [-0.3, 'vontade de se recolher', 'Tudo bem se recolher: uma mensagem carinhosa já mantém o laço, sem obrigação de estar presente.'] },
     jeongin: { pessoal: [0.7, 'apoio e acolhimento'], profissional: [0.5, 'bom para estudar e aprender'] }
   };
   const PILLAR_AREA = { Hora: 'pessoal', Dia: 'pessoal', 'Mês': 'profissional', Ano: 'social' };
   const godKey = g => Object.keys(GODS).find(k => GODS[k] === g);
   function dayAreas(nat, sj, ymd, date) {
     const why = { pessoal: [], profissional: [], dinheiro: [], social: [] };
-    const add = (areas, src, text, sc, w) => [...new Set(areas)].forEach(a => a && why[a] && why[a].push({ src, text, s: sc * w }));
+    const endOfDay = (() => { const d = new Date(date); d.setHours(23, 59, 0, 0); return d; })();
+    const add = (areas, src, text, sc, w, extra) => [...new Set(areas)].forEach(a => a && why[a] && why[a].push({ src, text, s: sc * w, ...extra }));
     const P = id => PLANETS.find(p => p.id === id);
     const houses = nat.houses;
     // Lua do dia
     const mi = moonInfo(date);
-    if (houses) { const h = houseOf(mi.lon, houses.cusps); add([HOUSE_AREA[h]], 'Lua', `A Lua passa pela sua casa ${h} (${HOUSES[h - 1]}) e põe o foco aí.`, 0.4, 1); }
+    if (houses) { const h = houseOf(mi.lon, houses.cusps); add([HOUSE_AREA[h]], 'Lua', `A Lua passa pela sua casa ${h} (${HOUSES[h - 1]}) e põe o foco aí.`, 0.4, 1, { until: houseUntil('Moon', date, houses.cusps) }); }
     // Trânsitos ativos (planetas e Lua)
     activeTransits(nat, date).forEach(x => {
       const nb = nat.bodies.find(b => b.id === x.nid); if (!nb) return;
@@ -481,29 +520,32 @@
       const tp = P(x.tid), asp = ASPECTS.find(a => a.a === x.a);
       const verb = sc > 0.2 ? 'favorece' : sc < -0.2 ? 'tensiona' : 'mexe com';
       const base = `${tp.n} em ${asp.n} com ${nb.f ? 'sua' : 'seu'} ${nb.n} natal ${verb} ${nb.t}.`;
+      const l = bodyLon(x.tid, date), target = [nb.lon + x.a, nb.lon - x.a].map(norm).sort((p, q) => Math.abs(diff(l, p)) - Math.abs(diff(l, q)))[0];
+      const win = transitWindow(x.tid, target, date, x.tid === 'Moon' ? 5 : ORB[x.tid]);
+      const extra = { until: win.until, from: win.from, tip: sc < -0.2 ? TIPS[x.tid] : null };
       const direct = POINT_AREA[x.nid] || [];
-      add(direct, tp.n, base, sc, TW[x.tid]);
+      add(direct, tp.n, base, sc, TW[x.tid], extra);
       const ha = nb.house && !['ASC', 'MC'].includes(nb.id) ? HOUSE_AREA[nb.house] : null;
-      if (ha && !direct.includes(ha)) add([ha], tp.n, `${base} No seu mapa, ${nb.f ? 'sua' : 'seu'} ${nb.n} fica na casa ${nb.house} (${HOUSES[nb.house - 1]}), por isso afeta essa área.`, sc, TW[x.tid]);
+      if (ha && !direct.includes(ha)) add([ha], tp.n, `${base} No seu mapa, ${nb.f ? 'sua' : 'seu'} ${nb.n} fica na casa ${nb.house} (${HOUSES[nb.house - 1]}), por isso afeta essa área.`, sc, TW[x.tid], extra);
     });
     // Planetas pessoais nas suas casas
     if (houses) {
       const tps = transitPositions(date, nat);
       const PH = { Sun: [0.3, 'ilumina'], Mercury: [0.2, 'movimenta conversas e papéis em'], Venus: [0.6, 'traz leveza e prazer para'], Mars: [0, 'acelera e esquenta'], Jupiter: [0.5, 'expande'] };
-      tps.filter(p => PH[p.id]).forEach(p => add([HOUSE_AREA[p.house]], p.n, `${p.n} está na sua casa ${p.house} e ${PH[p.id][1]} ${HOUSES[p.house - 1]}.`, PH[p.id][0], 0.6));
-      const RET = { Mercury: [['profissional', 'social'], 'Mercúrio retrógrado: revise mensagens, contratos e combinados.'], Venus: [['dinheiro', 'social'], 'Vênus retrógrada: não é a hora de grandes compras nem de decisões no amor.'], Mars: [['pessoal', 'profissional'], 'Marte retrógrado: energia mais baixa; evite forçar.'] };
-      tps.filter(p => p.retro && RET[p.id]).forEach(p => add(RET[p.id][0], p.n, RET[p.id][1], -0.5, 1));
+      tps.filter(p => PH[p.id]).forEach(p => add([HOUSE_AREA[p.house]], p.n, `${p.n} está na sua casa ${p.house} e ${PH[p.id][1]} ${HOUSES[p.house - 1]}.`, PH[p.id][0], 0.6, { until: houseUntil(p.id, date, houses.cusps), tip: p.id === 'Mars' ? 'Use essa energia a seu favor: comece aquilo que você vem adiando nessa área.' : null }));
+      const RET = { Mercury: [['profissional', 'social'], 'Mercúrio retrógrado: comunicação e combinados ficam mais confusos.', 'Ótimo momento para revisar, reorganizar e retomar contatos antigos. Releia antes de assinar.'], Venus: [['dinheiro', 'social'], 'Vênus retrógrada: valores e afetos em revisão.', 'Em vez de grandes compras ou decisões no amor, reflita sobre o que você realmente valoriza.'], Mars: [['pessoal', 'profissional'], 'Marte retrógrado: energia mais baixa e projetos mais lentos.', 'Ajuste a estratégia em vez de forçar: este é o tempo de preparar o próximo grande passo.'] };
+      tps.filter(p => p.retro && RET[p.id]).forEach(p => add(RET[p.id][0], p.n, RET[p.id][1], -0.5, 1, { until: retroUntil(p.id, date), tip: RET[p.id][2] }));
     }
     // Saju do dia e do mês
     const sd = sajuDay(sj, ymd);
-    const addGod = (g, label, w) => { const m = SAJU_AREA[godKey(g)]; Object.entries(m).forEach(([a, [sc, t]]) => add([a], 'Saju', `${label} de ${g.n} (${g.k.split(' ')[0]}): ${t}.`, sc, w)); };
-    addGod(sd.god, 'Dia', 1); if (sd.godB !== sd.god) addGod(sd.godB, 'Ramo do dia', 0.5);
     const ms = sajuMonths(sj, date < A.SearchSunLongitude(315, new Date(Date.UTC(date.getFullYear(), 0, 20)), 40).date ? date.getFullYear() - 1 : date.getFullYear()).find(m => date >= m.start && date < m.end);
-    if (ms) addGod(ms.god, 'Mês solar', 0.4);
+    const addGod = (g, label, w, until, today) => { const m = SAJU_AREA[godKey(g)]; Object.entries(m).forEach(([a, [sc, t, tip]]) => add([a], 'Saju', `${label} de ${g.n} (${g.k.split(' ')[0]}): ${t}.`, sc, w, { until, today, tip: sc < 0 ? tip : null })); };
+    addGod(sd.god, 'Dia', 1, endOfDay, true); if (sd.godB !== sd.god) addGod(sd.godB, 'Ramo do dia', 0.5, endOfDay, true);
+    if (ms) addGod(ms.god, 'Mês solar', 0.4, ms.end);
     sj.pillars.forEach(p => {
       if (p.missing) return;
-      if (CLASH(p.b, sd.b)) add([PILLAR_AREA[p.n]], 'Saju', `O ${sd.branch.a} do dia choca (충) com o ramo ${OF[p.n]} (${BRANCHES[p.b].a}): agitação e mudanças de plano.`, -1, 1);
-      else if (HARM[p.b] === sd.b) add([PILLAR_AREA[p.n]], 'Saju', `O ${sd.branch.a} do dia combina (합) com o ramo ${OF[p.n]} (${BRANCHES[p.b].a}): acordos e aproximação.`, 0.7, 1);
+      if (CLASH(p.b, sd.b)) add([PILLAR_AREA[p.n]], 'Saju', `O ${sd.branch.a} do dia choca (충) com o ramo ${OF[p.n]} (${BRANCHES[p.b].a}): agitação e mudanças de plano.`, -1, 1, { until: endOfDay, today: true, tip: 'Deixe uma folga na agenda: uma mudança de plano pode abrir espaço para algo melhor.' });
+      else if (HARM[p.b] === sd.b) add([PILLAR_AREA[p.n]], 'Saju', `O ${sd.branch.a} do dia combina (합) com o ramo ${OF[p.n]} (${BRANCHES[p.b].a}): acordos e aproximação.`, 0.7, 1, { until: endOfDay, today: true });
     });
     const areas = AREAS.map(ar => {
       const all = why[ar.k].sort((a, b) => Math.abs(b.s) - Math.abs(a.s)), list = all.slice(0, 6);
@@ -514,17 +556,17 @@
     const best = areas.filter(a => a.lv === 0).sort((a, b) => b.score - a.score)[0];
     const worst = areas.filter(a => a.lv === 2).sort((a, b) => a.score - b.score)[0];
     let summary = `${mi.name} em ${SIGNS[mi.sign].n}: o clima do dia fica ${SIGNS[mi.sign].k}. No saju, é um dia de ${sd.god.n.toLowerCase()}.`;
-    if (best && worst) summary += ` O melhor campo hoje é ${best.em}; já ${worst.em} pede mais cuidado.`;
-    else if (best) summary += ` O destaque positivo é ${best.em}${areas.filter(a => a.lv === 0).length > 1 ? ', com outras áreas também a favor' : ''}.`;
-    else if (worst) summary += ` Dia para ir com calma, principalmente com ${worst.em}.`;
+    if (best && worst) summary += ` O melhor campo hoje é ${best.em}; já ${worst.em} pede mais cuidado, e isso é um convite para agir com calma e intenção.`;
+    else if (best) summary += ` O destaque positivo é ${best.em}${areas.filter(a => a.lv === 0).length > 1 ? ', com outras áreas também a favor' : ''}. Aproveite!`;
+    else if (worst) summary += ` Dia para ir com calma, principalmente com ${worst.em}. Desacelerar também é uma forma de avançar.`;
     else summary += ' Um dia equilibrado, sem grandes picos: bom para a rotina.';
-    return { summary, areas };
+    return { summary, areas, monthUntil: ms ? ms.end : null };
   }
 
   root.AstralCalc = {
     SIGNS, PLANETS, HOUSES, ASPECTS, STEMS, BRANCHES, ELS, EL_TXT, GODS, PHASES,
     norm, diff, signOf, degIn, fmtPos, localToUtc, localParts, tzOffsetMin, bodyLon, positions, placidus, houseOf,
     natal, signText, aspectText, saju, sajuYear, sajuMonths, sajuDay, tenGod, dayPillar, yearPillarFor,
-    moonInfo, dayAreas, AREAS, moonQuarters, eclipses, yearForecast, activeTransits, profection, transitPositions
+    moonInfo, dayAreas, AREAS, phaseUntil, TIPS, moonQuarters, eclipses, yearForecast, activeTransits, profection, transitPositions
   };
 })(typeof window !== 'undefined' ? window : globalThis);
