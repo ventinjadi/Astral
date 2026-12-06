@@ -1,5 +1,5 @@
 'use strict';
-const C = window.AstralCalc;
+const C = window.AstralCalc, T = window.AstralTextos;
 const $ = x => document.getElementById(x);
 const sb = window.supabase?.createClient('https://xnqhbicvmjzqxzqnatqp.supabase.co', 'sb_publishable_mVvI7bFqNltSEXdX_qjPGw_zyK8v6Q4', { auth: { storageKey: 'astral-auth-v1' } });
 const esc = x => String(x ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -196,11 +196,23 @@ function viewMapa() {
   ${p.timeUnknown ? '<p class="muted">Sem a hora de nascimento, não dá para calcular Ascendente e casas; a Lua pode estar alguns graus diferente.</p>' : ''}</div>
   <div class="card"><h2>Seu trio principal</h2><div class="grid3">${big.map(b => `<div class="tile"><span class="muted">${vs(b.g)} ${b.n}</span><strong>${sign(b.sign).g}&#xFE0E; ${sign(b.sign).n}</strong><span class="muted">${C.degIn(b.lon)}</span></div>`).join('')}</div>
   ${big.map(b => `<p class="lead">${esc(C.signText(b))}</p>`).join('')}</div>
-  <div class="card"><h2>Planetas</h2>${n.bodies.filter(b => !['ASC'].includes(b.id)).map(b => `<details><summary>${vs(b.g)} ${b.n}${b.retro ? ' ℞' : ''} · ${C.fmtPos(b.lon)}${houseTxt(b.house)}</summary><p>${esc(C.signText(b))}</p></details>`).join('')}</div>
+  <div class="card"><h2>Como ler seu mapa</h2>${T.guide.map(([k, v]) => `<p class="lead"><b>${k}</b> ${v}</p>`).join('')}</div>
+  <div class="card"><h2>Planetas</h2><p class="muted">Toque em cada um para ver o que ele significa e como aparece no seu mapa.</p>${n.bodies.filter(b => b.id !== 'ASC').map(b => {
+    const asp = n.aspects.filter(x => x.a.id === b.id || x.b.id === b.id);
+    return `<details><summary>${vs(b.g)} ${b.n}${b.retro ? ' ℞' : ''} · ${C.fmtPos(b.lon)}${houseTxt(b.house)}</summary>
+    <p><b>O que é:</b> ${esc(T.planet[b.id] || b.t)}</p><p><b>No seu mapa:</b> ${esc(C.signText(b))}</p>
+    ${asp.length ? `<p><b>Conversa com:</b> ${asp.map(x => { const o = x.a.id === b.id ? x.b : x.a; return `${x.asp.n} com ${o.id === 'Moon' ? 'a Lua' : o.id === 'ASC' || o.id === 'MC' ? 'o ' + o.n : o.n} (${x.asp.tone})`; }).join('; ')}.</p>` : ''}</details>`; }).join('')}</div>
   <div class="card"><h2>Elementos e ritmos</h2>${Object.entries(bal.el).map(([k, v]) => `<div style="margin:8px 0"><div class="row"><span>${k}</span><span class="muted">${v}</span></div><div class="bar"><i style="width:${v / tot * 100}%;background:${{ Fogo: '#d9774f', Terra: '#b38b3d', Ar: '#7c8fc0', 'Água': '#4f7fb3' }[k]}"></i></div></div>`).join('')}
   <p class="lead">Predomina <b>${domEl}</b>: ${EL_DESC[domEl]}.</p><p class="muted" style="margin-top:6px">${Object.entries(bal.mod).map(([k, v]) => k + ' ' + v).join(' · ')}</p></div>
-  ${n.houses ? `<div class="card"><h2>Casas</h2>${n.houses.cusps.map((cu, i) => `<div class="entry"><span class="glyph">${i + 1}</span><div><b>${C.fmtPos(cu)}</b><p class="muted">${C.HOUSES[i]}</p></div></div>`).join('')}</div>` : ''}
-  <div class="card"><h2>Aspectos</h2>${n.aspects.map(x => `<details><summary>${x.a.g}&#xFE0E; ${x.asp.g} ${x.b.g}&#xFE0E; ${x.a.n} ${x.asp.n} ${x.b.n} <span class="muted">(${x.orb.toFixed(1)}°)</span> ${tag(x.asp.tone)}</summary><p>${esc(C.aspectText(x))}</p></details>`).join('')}</div>`;
+  ${n.houses ? `<div class="card"><h2>Casas</h2><p class="muted">As 12 casas são as áreas da vida. O signo no começo de cada casa (cúspide) mostra o estilo dessa área, e os planetas dentro dela trazem energia extra.</p>${n.houses.cusps.map((cu, i) => {
+    const inside = n.bodies.filter(b => b.house === i + 1 && !['ASC', 'MC'].includes(b.id)), sg = C.SIGNS[C.signOf(cu)];
+    const rl = n.bodies.find(b => b.id === T.ruler[C.signOf(cu)]);
+    return `<details><summary><span style="display:inline-block;min-width:26px;font-weight:700">${i + 1}</span> ${vs(sg.g)} ${sg.n} · <span class="muted">${C.HOUSES[i]}</span></summary>
+    <p><b>O que é:</b> ${T.house[i]}</p><p><b>No seu mapa:</b> começa em ${C.fmtPos(cu)}, então você vive essa área de um jeito ${sg.k}.</p>
+    <p>${inside.length ? `<b>${inside.length > 1 ? 'Planetas' : 'Planeta'} aqui:</b> ${inside.map(b => b.n).join(', ')}. ${inside.length > 1 ? 'Eles colocam' : 'Ele coloca'} energia e destaque extra nessa área.` : `<b>Sem planetas aqui</b>, o que não significa área vazia: ela funciona pelo regente do signo, ${rl ? rl.n + (rl.house ? `, que está na sua casa ${rl.house}` : '') : ''}.`}</p></details>`; }).join('')}</div>` : ''}
+  <div class="card"><h2>Aspectos</h2><p class="muted">${T.aspectIntro}</p>
+  <details><summary>Os tipos de aspecto</summary>${Object.values(T.aspect).map(t => `<p>${t}</p>`).join('')}</details>
+  ${n.aspects.map(x => `<details><summary>${vs(x.a.g)} ${x.asp.g} ${vs(x.b.g)} ${x.a.n} ${x.asp.n} ${x.b.n} <span class="muted">(${x.orb.toFixed(1)}°)</span> ${tag(x.asp.tone)}</summary><p><b>O que é:</b> ${T.aspect[x.asp.a]}</p><p><b>No seu mapa:</b> ${esc(C.aspectText(x))}</p><p class="muted">Orbe de ${x.orb.toFixed(1)}°: ${x.orb < 2 ? 'muito forte, você sente bastante' : x.orb < 5 ? 'forte' : 'mais suave'}.</p></details>`).join('')}</div>`;
 }
 
 // ----- Saju -----
