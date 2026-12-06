@@ -17,7 +17,7 @@ const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'jul
 const initial = () => ({ version: 1, profile: null, notes: {} });
 const TABS = [['dia', 'Dia'], ['mapa', 'Mapa astral'], ['saju', 'Saju'], ['lua', 'Lua'], ['ano', 'Previsões'], ['perfil', 'Perfil']];
 
-let state = initial(), user = null, revision = null, busy = false, tab = 'dia', day = today(), year = new Date().getFullYear() + (new Date().getMonth() === 11 ? 1 : 0), moonMonth = today().slice(0, 7), filter = 'imp', cities = [], draftPlace = null;
+let state = initial(), user = null, revision = null, busy = false, tab = 'dia', day = today(), year = new Date().getFullYear() + (new Date().getMonth() === 11 ? 1 : 0), moonMonth = today().slice(0, 7), sajuY = null, filter = 'imp', cities = [], draftPlace = null;
 let cacheKey = '', NAT = null, SJ = null; const FC = new Map();
 const status = s => $('status').textContent = s;
 
@@ -200,7 +200,8 @@ function viewSaju() {
   const curLuck = s.luck.filter(l => l.age <= age).pop();
   const tot = Object.values(s.count).reduce((a, b) => a + b, 0) || 1;
   const strongest = Object.entries(s.count).sort((a, b) => b[1] - a[1]), missing = strongest.filter(x => x[1] === 0).map(x => x[0]);
-  const months = C.sajuMonths(s, cy - (now < C.sajuMonths(s, cy)[0].start ? 1 : 0));
+  const baseY = cy - (now < C.sajuMonths(s, cy)[0].start ? 1 : 0), shownY = sajuY ?? baseY;
+  const months = C.sajuMonths(s, shownY), yp = C.sajuYear(s, shownY);
   const curM = months.find(m => now >= m.start && now < m.end);
   return `
   <div class="card"><h2>Seus quatro pilares (사주)</h2><p class="muted" style="margin-bottom:10px">Lidos da direita para a esquerda: ano, mês, dia e hora. O tronco do dia é você.</p>
@@ -213,7 +214,9 @@ function viewSaju() {
   <div class="card"><h2>Ano e mês atuais</h2>${periodCard('Ano de ' + cy, C.sajuYear(s, cy))}${periodCard('Ano de ' + (cy + 1), C.sajuYear(s, cy + 1))}${curM ? periodCard('Mês solar atual', curM, `<span class="muted">até ${fDay(curM.end)}</span>`) : ''}</div>
   <div class="card"><h2>Grandes ciclos (대운)</h2><p class="muted">Ciclos de 10 anos, começando aos ${s.startAge} anos (sentido ${s.forward ? 'direto' : 'inverso'}).</p>
   ${s.luck.map(l => { const x = { stem: C.STEMS[l.s], branch: C.BRANCHES[l.b], god: l.god, godB: C.tenGod(s.dm, C.BRANCHES[l.b].hid), notes: [] }; return `<div style="${curLuck && l.age === curLuck.age ? 'background:#f6efdf;border-radius:12px;padding:0 8px' : ''}">${periodCard(`${l.age}–${l.age + 9} anos`, x, curLuck && l.age === curLuck.age ? '<span class="tag t-intenso">agora</span>' : '')}</div>`; }).join('')}</div>
-  <div class="card"><h2>Meses solares de ${months[0].start.getFullYear()}</h2>${months.map(m => periodCard(`${fDay(m.start)} – ${fDay(m.end)}`, m, curM === m ? '<span class="tag t-intenso">agora</span>' : '')).join('')}</div>`;
+  <div class="card"><div class="row"><button id="prevSY" aria-label="Ano anterior">‹</button><h2 style="margin:0">Meses solares de ${shownY}</h2><button id="nextSY" aria-label="Próximo ano">›</button></div>
+  <p class="muted" style="margin:6px 0 4px">Ano saju ${yp.stem.h}${yp.branch.h} (${yp.branch.a} de ${yp.stem.el}): de ${fDay(months[0].start)} de ${shownY} a ${fDay(new Date(months[11].end.getTime() - 86400000))} de ${shownY + 1}. Cada mês começa num termo solar.</p>
+  ${shownY !== baseY ? `<button id="todaySY" style="margin:4px 0">Voltar para ${baseY}</button>` : ''}${months.map(m => periodCard(`${fDay(m.start)} – ${fDay(m.end)}`, m, curM === m ? '<span class="tag t-intenso">agora</span>' : '')).join('')}</div>`;
 }
 function dayMasterText(dm) {
   return ({
@@ -271,6 +274,8 @@ function viewAno() {
   <div class="card"><h2>O tema do ano</h2>
   <p class="lead"><b>Ano saju ${sy.stem.h}${sy.branch.h} (${sy.branch.a} de ${sy.stem.el})</b>: para você é um ano de <b>${sy.god.n}</b>, ou seja, ${sy.god.t}.</p>${sy.notes.map(n => `<p class="muted">• ${esc(n)}</p>`).join('')}
   <p class="lead" style="margin-top:10px"><b>Ano pessoal na casa ${pr.house}</b> (perfecção, de aniversário a aniversário): foco em ${C.HOUSES[pr.house - 1]}.${pr.lord ? ` Regente do ano: <b>${pr.lord.n}</b>, então os trânsitos de ${pr.lord.n} pesam mais.` : ''}</p></div>
+  <div class="card"><h2>Meses solares do saju</h2><p class="muted">O ano saju de ${year} vai de ${fDay(C.sajuMonths(SJ, year)[0].start)} de ${year} a ${fDay(new Date(C.sajuMonths(SJ, year)[11].end.getTime() - 86400000))} de ${year + 1}.</p>
+  ${C.sajuMonths(SJ, year).map(m => { const now = new Date(); return periodCard(`${fDay(m.start)} – ${fDay(m.end)}`, m, now >= m.start && now < m.end ? '<span class="tag t-intenso">agora</span>' : ''); }).join('')}</div>
   <div class="card"><div class="chips">${[['imp', 'Principais'], ['all', 'Tudo'], ['lua', 'Lua e eclipses']].map(([k, n]) => `<button data-filter="${k}" class="${filter === k ? 'on' : ''}">${n}</button>`).join('')}</div>
   ${Object.keys(months).length ? Object.entries(months).map(([k, arr]) => `<div class="month-h" id="m${k}" style="text-transform:capitalize">${MONTHS[k]}${+k === nowM ? ' · agora' : ''}</div>${arr.map(e => `<div data-day="${ymdOf(e.date)}" style="cursor:pointer">${evRow(e)}</div>`).join('')}`).join('') : '<p class="muted" style="margin-top:10px">Nada neste filtro.</p>'}</div>
   <p class="muted">As previsões combinam os trânsitos dos planetas sobre os pontos do seu mapa com o ciclo do saju. Toque num evento para ver o dia completo.</p>`;
@@ -306,6 +311,9 @@ function bindView() {
   on('saveNote', 'onclick', async () => { const v = $('note').value.trim(); try { await modify(s => { if (v) s.notes[day] = v; else delete s.notes[day]; }); } catch (e) { alertMsg(e.message); } });
   on('prevM', 'onclick', () => { const [y, m] = moonMonth.split('-').map(Number), d = new Date(y, m - 2, 1); moonMonth = d.getFullYear() + '-' + pad(d.getMonth() + 1); render(); });
   on('nextM', 'onclick', () => { const [y, m] = moonMonth.split('-').map(Number), d = new Date(y, m, 1); moonMonth = d.getFullYear() + '-' + pad(d.getMonth() + 1); render(); });
+  on('prevSY', 'onclick', () => { sajuY = (sajuY ?? +$('prevSY').nextElementSibling.textContent.match(/\d{4}/)[0]) - 1; render(); });
+  on('nextSY', 'onclick', () => { sajuY = (sajuY ?? +$('nextSY').previousElementSibling.textContent.match(/\d{4}/)[0]) + 1; render(); });
+  on('todaySY', 'onclick', () => { sajuY = null; render(); });
   on('prevY', 'onclick', () => { if (year > 1950) { year--; render(); } });
   on('nextY', 'onclick', () => { if (year < 2100) { year++; render(); } });
   document.querySelectorAll('[data-filter]').forEach(b => b.onclick = () => { filter = b.dataset.filter; render(); });
