@@ -1,0 +1,13 @@
+{
+  "id": "./",
+  "name": "Astral — Mapa astral, saju e lua",
+  "short_name": "Astral",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F3EEE4",
+  "theme_color": "#2b2f4a",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

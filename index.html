@@ -1,0 +1,46 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#2b2f4a"><title>Astral · Mapa astral, saju e lua</title><meta name="astral-version" content="1"><link rel="icon" href="icon.svg"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.svg"><style>
+*{box-sizing:border-box}body{margin:0;background:#f3eee4;color:#2d2b3a;font:15px system-ui,sans-serif}
+header{background:#2b2f4a;color:#fff;padding:16px 18px;display:flex;align-items:center;gap:14px}header img{width:50px;border-radius:12px}header small{color:#d9d4ea}
+h1,h2,h3,p{margin:0}h1{font:bold 28px Georgia}h2{font:bold 20px Georgia;margin-bottom:6px}h3{font:bold 16px Georgia}
+main{max-width:980px;margin:auto;padding:12px 16px 90px}.card{background:#fffdf8;border:1px solid #e2dccd;border-radius:18px;padding:16px;margin:12px 0}
+.hero{background:#2b2f4a;color:#fff;border:0}.hero .muted{color:#cfcae2}.hero h2{font-size:24px}
+.muted{color:#6f6b7d;font-size:13px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tile{border-radius:14px;background:#f8f4ea;border:1px solid #e6dfcf;padding:12px}.tile strong{display:block;font:bold 16px Georgia;margin-top:4px;overflow-wrap:anywhere;hyphens:auto}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.entry{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid #ece6d8;align-items:flex-start}.entry:last-child{border:0}.entry>div{flex:1;min-width:0}
+.glyph{font-size:19px;flex:0 0 54px;text-align:center;font-family:'Segoe UI Symbol','Noto Sans Symbols 2','Apple Symbols',serif}
+button,input,select,textarea{font:inherit;border:1px solid #d8d2c4;border-radius:10px;padding:10px;background:#fff;color:#2d2b3a;min-width:0}
+button{cursor:pointer;font-weight:600;background:#ebe6f3}button.primary{background:#2b2f4a;color:#fff;border-color:#2b2f4a}button.ghost{background:transparent;border-color:transparent}button.danger{color:#a33540;background:#f9e5e5}
+input,select,textarea{width:100%}textarea{min-height:90px;resize:vertical}label{display:block;font-weight:600;margin:12px 0 4px}
+nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:8px 0}nav button{min-height:42px;font-size:13px;padding:8px 4px}nav .on{background:#2b2f4a;color:#fff;border-color:#2b2f4a}
+@media(min-width:640px){nav{grid-template-columns:repeat(6,minmax(0,1fr))}.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.tag{display:inline-block;font-size:11px;font-weight:700;border-radius:20px;padding:2px 8px;margin-right:4px;vertical-align:middle}
+.t-favorável{background:#e1efe3;color:#2d6a3e}.t-desafiador{background:#f7e3df;color:#9a3b2c}.t-intenso{background:#efe5f7;color:#5d3b88}.t-lua{background:#e6ebf5;color:#33507c}
+.bar{height:8px;background:#ece6d8;border-radius:9px;overflow:hidden;margin-top:4px}.bar i{display:block;height:100%;border-radius:9px}
+.pillars{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;text-align:center}.pillar{background:#f8f4ea;border:1px solid #e6dfcf;border-radius:14px;padding:10px 4px}.pillar.dm{border:2px solid #c99a4b}
+.han{font:bold 34px 'Noto Serif CJK SC','Songti SC','SimSun',serif;line-height:1.15;display:block;border-radius:10px;margin:4px auto;width:54px}
+.el-Madeira{background:#dfeedd;color:#2f6b35}.el-Fogo{background:#f8dfd7;color:#a23b22}.el-Terra{background:#f1e6cf;color:#7d5a1d}.el-Metal{background:#e8e8ec;color:#4c4f5d}.el-Água{background:#dce6f4;color:#24497a}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}.cal div{background:#f8f4ea;border-radius:10px;padding:5px 0;font-size:12px;cursor:pointer}.cal .h{background:none;font-weight:700;color:#6f6b7d;cursor:default}.cal .today{outline:2px solid #c99a4b}.cal .e{background:none;cursor:default}.cal b{display:block;font-size:18px}
+.wheel{display:block;margin:auto;max-width:520px;width:100%}
+details{border-bottom:1px solid #ece6d8;padding:10px 0}details:last-child{border:0}summary{cursor:pointer;font-weight:600;list-style:none}summary::-webkit-details-marker{display:none}details p{margin-top:6px;line-height:1.45}
+.status{font-size:12px;color:#6f6b7d;text-align:center;margin-top:8px}dialog{border:0;border-radius:18px;max-width:440px;width:calc(100% - 24px)}dialog::backdrop{background:#0006}
+.chips{display:flex;gap:6px;flex-wrap:wrap}.chips button{padding:6px 12px;font-size:13px}.chips .on{background:#2b2f4a;color:#fff}
+.month-h{font:bold 17px Georgia;margin:18px 0 4px;color:#2b2f4a}.login{max-width:420px;margin:40px auto}.cities button{display:block;width:100%;text-align:left;margin-top:6px;background:#fff}
+p.lead{line-height:1.45;margin-top:6px}
+</style></head><body>
+<header><img src="icon.svg" alt=""><div><h1>Astral</h1><small>Mapa astral, saju e ciclos da lua</small></div></header>
+<main>
+<section id="login" class="card login" hidden><h2>Entrar</h2><form id="loginform"><label for="email">E-mail</label><input id="email" type="email" autocomplete="email" required><label for="password">Senha</label><input id="password" type="password" autocomplete="current-password" required minlength="6"><div class="row" style="margin-top:14px"><button class="primary" type="submit">Entrar</button><button type="button" id="signup">Criar conta</button></div></form><button id="google" style="width:100%;margin-top:12px">Entrar com Google</button><p id="loginmsg" class="muted" style="margin-top:10px"></p></section>
+<section id="app" hidden>
+<nav id="nav"></nav>
+<div id="view"></div>
+<div class="row" style="justify-content:center;margin-top:14px"><button id="logout" class="ghost">Sair</button></div>
+<p id="status" class="status"></p>
+</section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="astronomy.min.js"></script>
+<script src="astro.js"></script>
+<script src="app.js"></script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js')</script>
+</body></html>
