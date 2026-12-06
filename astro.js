@@ -414,7 +414,7 @@
       const orbMax = { Mercury: 1.5, Venus: 1.5, Mars: 2, Jupiter: 2, Saturn: 2, Uranus: 1.5, Neptune: 1.5, Pluto: 1.5 }[tid];
       for (const nb of targets) for (const a of asps) {
         const sep = Math.abs(diff(l, nb.lon)), orb = Math.abs(sep - a);
-        if (orb <= orbMax) { const asp = ASPECTS.find(x => x.a === a); out.push({ title: `${tp.n} ${asp.n} ${nb.n}`, glyph: tp.g + asp.g + nb.g, tone: asp.tone, orb, weight: WEIGHT[tid], text: transitText(tp, asp, nb) }); }
+        if (orb <= orbMax) { const asp = ASPECTS.find(x => x.a === a); out.push({ title: `${tp.n} ${asp.n} ${nb.n}`, glyph: tp.g + asp.g + nb.g, tone: asp.tone, orb, weight: WEIGHT[tid], text: transitText(tp, asp, nb), tid, nid: nb.id, a }); }
       }
     }
     // Lua do dia com pontos natais
@@ -422,7 +422,7 @@
     for (const nb of targets) for (const asp of ASPECTS) {
       if (asp.a === 60) continue;
       const orb = Math.abs(Math.abs(diff(ml, nb.lon)) - asp.a);
-      if (orb <= 5) out.push({ title: `Lua ${asp.n} ${nb.n}`, glyph: '☽' + asp.g + nb.g, tone: asp.tone, orb, weight: 0, text: `Hoje as emoções tocam ${nb.f ? 'sua' : 'seu'} ${nb.n} (${nb.t}). Efeito passageiro, de horas.` });
+      if (orb <= 5) out.push({ title: `Lua ${asp.n} ${nb.n}`, glyph: '☽' + asp.g + nb.g, tone: asp.tone, orb, weight: 0, tid: 'Moon', nid: nb.id, a: asp.a, text: `Hoje as emoções tocam ${nb.f ? 'sua' : 'seu'} ${nb.n} (${nb.t}). Efeito passageiro, de horas.` });
     }
     return out.sort((a, b) => b.weight - a.weight || a.orb - b.orb);
   }
@@ -440,10 +440,91 @@
     return PLANETS.map(p => ({ ...p, lon: pos[p.id].lon, retro: pos[p.id].retro, sign: signOf(pos[p.id].lon), house: nat && nat.houses ? houseOf(pos[p.id].lon, nat.houses.cusps) : null }));
   }
 
+
+  // ---------- Dia por áreas da vida ----------
+  const AREAS = [
+    { k: 'pessoal', n: 'Pessoal', em: 'a vida pessoal', i: '🌱', t: ['Boa energia para cuidar de si, descansar e fazer o que te faz bem.', 'Dia comum para você: siga sua rotina e escute o corpo.', 'Emoções e cansaço podem pesar. Vá devagar e proteja seu tempo.'] },
+    { k: 'profissional', n: 'Profissional', em: 'o trabalho', i: '💼', t: ['Bom dia para apresentar ideias, resolver pendências e ser vista.', 'Ritmo normal no trabalho; foque no que já está em andamento.', 'Pode haver cobrança ou atrito. Revise antes de enviar e evite decidir no impulso.'] },
+    { k: 'dinheiro', n: 'Dinheiro', em: 'o dinheiro', i: '💰', t: ['Favorável para negociar, receber e organizar as finanças.', 'Sem grandes movimentos; bom para manter o controle.', 'Cuidado com gastos por impulso e acordos apressados.'] },
+    { k: 'social', n: 'Social e amor', em: 'a vida social e o amor', i: '🤝', t: ['Encontros e conversas fluem; bom para amigos, parceria e romance.', 'Convívio tranquilo, sem nada especial no radar.', 'Sensibilidade em alta nos contatos. Escolha bem as palavras.'] }
+  ];
+  const HOUSE_AREA = [null, 'pessoal', 'dinheiro', 'social', 'pessoal', 'social', 'profissional', 'social', 'dinheiro', 'pessoal', 'profissional', 'social', 'pessoal'];
+  const POINT_AREA = { Sun: ['pessoal'], Moon: ['pessoal'], ASC: ['pessoal'], MC: ['profissional'], Mercury: ['profissional', 'social'], Venus: ['social', 'dinheiro'], Mars: ['pessoal', 'profissional'], Jupiter: ['dinheiro'], Saturn: ['profissional'] };
+  const CONJ_SCORE = { Venus: 1, Jupiter: 1, Moon: 0.3, Mercury: 0.3, Sun: 0.3, Neptune: 0, Mars: -0.5, Saturn: -0.7, Uranus: -0.5, Pluto: -0.5 };
+  const TW = { Moon: 0.6, Mercury: 1, Venus: 1, Mars: 1.2, Jupiter: 1.5, Saturn: 1.5, Uranus: 1, Neptune: 1, Pluto: 1 };
+  const SAJU_AREA = {
+    bigyeon: { social: [0.6, 'amigos, parcerias e gente parecida com você'], dinheiro: [-0.3, 'dinheiro tende a ser dividido'] },
+    geopjae: { dinheiro: [-1, 'risco de gastos impulsivos e disputas por recursos'], pessoal: [0.5, 'força de vontade em alta'], social: [-0.3, 'clima de competição'] },
+    siksin: { pessoal: [1, 'prazer, conforto e boa disposição'], profissional: [0.5, 'produtividade e talento fluindo'] },
+    sanggwan: { profissional: [-0.7, 'tendência a bater de frente com regras e chefias'], pessoal: [0.3, 'criatividade afiada'], social: [-0.3, 'fala afiada; cuide do tom'] },
+    pyeonjae: { dinheiro: [1, 'oportunidades e movimento de dinheiro'], social: [0.7, 'vida social ativa'] },
+    jeongjae: { dinheiro: [1, 'renda estável e organização financeira'], profissional: [0.3, 'trabalho constante rende'] },
+    pyeongwan: { profissional: [-0.7, 'pressão e cobranças'], pessoal: [-0.5, 'cansaço; dose o esforço'] },
+    jeonggwan: { profissional: [1, 'reconhecimento, cargos e boa reputação'], social: [0.3, 'parcerias formais favorecidas'] },
+    pyeonin: { pessoal: [0.5, 'intuição e introspecção'], social: [-0.3, 'vontade de se recolher'] },
+    jeongin: { pessoal: [0.7, 'apoio e acolhimento'], profissional: [0.5, 'bom para estudar e aprender'] }
+  };
+  const PILLAR_AREA = { Hora: 'pessoal', Dia: 'pessoal', 'Mês': 'profissional', Ano: 'social' };
+  const godKey = g => Object.keys(GODS).find(k => GODS[k] === g);
+  function dayAreas(nat, sj, ymd, date) {
+    const why = { pessoal: [], profissional: [], dinheiro: [], social: [] };
+    const add = (areas, src, text, sc, w) => [...new Set(areas)].forEach(a => a && why[a] && why[a].push({ src, text, s: sc * w }));
+    const P = id => PLANETS.find(p => p.id === id);
+    const houses = nat.houses;
+    // Lua do dia
+    const mi = moonInfo(date);
+    if (houses) { const h = houseOf(mi.lon, houses.cusps); add([HOUSE_AREA[h]], 'Lua', `A Lua passa pela sua casa ${h} (${HOUSES[h - 1]}) e põe o foco aí.`, 0.4, 1); }
+    // Trânsitos ativos (planetas e Lua)
+    activeTransits(nat, date).forEach(x => {
+      const nb = nat.bodies.find(b => b.id === x.nid); if (!nb) return;
+      const sc = x.a === 0 ? CONJ_SCORE[x.tid] : (x.tone === 'favorável' ? 1 : -1);
+      const tp = P(x.tid), asp = ASPECTS.find(a => a.a === x.a);
+      const verb = sc > 0.2 ? 'favorece' : sc < -0.2 ? 'tensiona' : 'mexe com';
+      const base = `${tp.n} em ${asp.n} com ${nb.f ? 'sua' : 'seu'} ${nb.n} natal ${verb} ${nb.t}.`;
+      const direct = POINT_AREA[x.nid] || [];
+      add(direct, tp.n, base, sc, TW[x.tid]);
+      const ha = nb.house && !['ASC', 'MC'].includes(nb.id) ? HOUSE_AREA[nb.house] : null;
+      if (ha && !direct.includes(ha)) add([ha], tp.n, `${base} No seu mapa, ${nb.f ? 'sua' : 'seu'} ${nb.n} fica na casa ${nb.house} (${HOUSES[nb.house - 1]}), por isso afeta essa área.`, sc, TW[x.tid]);
+    });
+    // Planetas pessoais nas suas casas
+    if (houses) {
+      const tps = transitPositions(date, nat);
+      const PH = { Sun: [0.3, 'ilumina'], Mercury: [0.2, 'movimenta conversas e papéis em'], Venus: [0.6, 'traz leveza e prazer para'], Mars: [0, 'acelera e esquenta'], Jupiter: [0.5, 'expande'] };
+      tps.filter(p => PH[p.id]).forEach(p => add([HOUSE_AREA[p.house]], p.n, `${p.n} está na sua casa ${p.house} e ${PH[p.id][1]} ${HOUSES[p.house - 1]}.`, PH[p.id][0], 0.6));
+      const RET = { Mercury: [['profissional', 'social'], 'Mercúrio retrógrado: revise mensagens, contratos e combinados.'], Venus: [['dinheiro', 'social'], 'Vênus retrógrada: não é a hora de grandes compras nem de decisões no amor.'], Mars: [['pessoal', 'profissional'], 'Marte retrógrado: energia mais baixa; evite forçar.'] };
+      tps.filter(p => p.retro && RET[p.id]).forEach(p => add(RET[p.id][0], p.n, RET[p.id][1], -0.5, 1));
+    }
+    // Saju do dia e do mês
+    const sd = sajuDay(sj, ymd);
+    const addGod = (g, label, w) => { const m = SAJU_AREA[godKey(g)]; Object.entries(m).forEach(([a, [sc, t]]) => add([a], 'Saju', `${label} de ${g.n} (${g.k.split(' ')[0]}): ${t}.`, sc, w)); };
+    addGod(sd.god, 'Dia', 1); if (sd.godB !== sd.god) addGod(sd.godB, 'Ramo do dia', 0.5);
+    const ms = sajuMonths(sj, date < A.SearchSunLongitude(315, new Date(Date.UTC(date.getFullYear(), 0, 20)), 40).date ? date.getFullYear() - 1 : date.getFullYear()).find(m => date >= m.start && date < m.end);
+    if (ms) addGod(ms.god, 'Mês solar', 0.4);
+    sj.pillars.forEach(p => {
+      if (p.missing) return;
+      if (CLASH(p.b, sd.b)) add([PILLAR_AREA[p.n]], 'Saju', `O ${sd.branch.a} do dia choca (충) com o ramo ${OF[p.n]} (${BRANCHES[p.b].a}): agitação e mudanças de plano.`, -1, 1);
+      else if (HARM[p.b] === sd.b) add([PILLAR_AREA[p.n]], 'Saju', `O ${sd.branch.a} do dia combina (합) com o ramo ${OF[p.n]} (${BRANCHES[p.b].a}): acordos e aproximação.`, 0.7, 1);
+    });
+    const areas = AREAS.map(ar => {
+      const all = why[ar.k].sort((a, b) => Math.abs(b.s) - Math.abs(a.s)), list = all.slice(0, 6);
+      const score = all.reduce((t, x) => t + x.s, 0);
+      const lv = score >= 1 ? 0 : score <= -1 ? 2 : 1;
+      return { ...ar, score, lv, label: ['favorável', 'neutro', 'atenção'][lv], text: ar.t[lv], why: list };
+    });
+    const best = areas.filter(a => a.lv === 0).sort((a, b) => b.score - a.score)[0];
+    const worst = areas.filter(a => a.lv === 2).sort((a, b) => a.score - b.score)[0];
+    let summary = `${mi.name} em ${SIGNS[mi.sign].n}: o clima do dia fica ${SIGNS[mi.sign].k}. No saju, é um dia de ${sd.god.n.toLowerCase()}.`;
+    if (best && worst) summary += ` O melhor campo hoje é ${best.em}; já ${worst.em} pede mais cuidado.`;
+    else if (best) summary += ` O destaque positivo é ${best.em}${areas.filter(a => a.lv === 0).length > 1 ? ', com outras áreas também a favor' : ''}.`;
+    else if (worst) summary += ` Dia para ir com calma, principalmente com ${worst.em}.`;
+    else summary += ' Um dia equilibrado, sem grandes picos: bom para a rotina.';
+    return { summary, areas };
+  }
+
   root.AstralCalc = {
     SIGNS, PLANETS, HOUSES, ASPECTS, STEMS, BRANCHES, ELS, EL_TXT, GODS, PHASES,
     norm, diff, signOf, degIn, fmtPos, localToUtc, localParts, tzOffsetMin, bodyLon, positions, placidus, houseOf,
     natal, signText, aspectText, saju, sajuYear, sajuMonths, sajuDay, tenGod, dayPillar, yearPillarFor,
-    moonInfo, moonQuarters, eclipses, yearForecast, activeTransits, profection, transitPositions
+    moonInfo, dayAreas, AREAS, moonQuarters, eclipses, yearForecast, activeTransits, profection, transitPositions
   };
 })(typeof window !== 'undefined' ? window : globalThis);
